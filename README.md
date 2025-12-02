@@ -255,6 +255,13 @@ Verify if the uinput module was loaded:
 
 `sudo modprobe uinput`
 
+### To load every boot:
+
+`sudo nano /etc/modules-load.d/uinput.conf`
+
+then add the following content:
+`uinput`
+
 ### Vefify the permissions:
 
 `ls -l /dev/uinput`
@@ -280,8 +287,7 @@ with content:
 
 `/etc/udev/rules.d/99-baseus.rules`
 
-`
-SUBSYSTEM=="hidraw*", ATTRS{idVendor}=="abc8", ATTRS{idProduct}=="ca08", MODE="0666"
+`SUBSYSTEM=="hidraw*", ATTRS{idVendor}=="abc8", ATTRS{idProduct}=="ca08", MODE="0666"
 KERNEL=="hidraw*", ATTRS{idVendor}=="abc8", ATTRS{idProduct}=="ca08", MODE="0666"
 SUBSYSTEM=="input*", ATTRS{idVendor}=="abc8", ATTRS{idProduct}=="ca08", MODE="0666"
 KERNEL=="input*", ATTRS{idVendor}=="abc8", ATTRS{idProduct}=="ca08", MODE="0666"`
@@ -290,8 +296,7 @@ KERNEL=="input*", ATTRS{idVendor}=="abc8", ATTRS{idProduct}=="ca08", MODE="0666"
 
 `/etc/udev/rules.d/99-lelong.rules`
 
-`
-SUBSYSTEM=="hidraw*", ATTRS{idVendor}=="1915", ATTRS{idProduct}=="1001", MODE="0666"
+`SUBSYSTEM=="hidraw*", ATTRS{idVendor}=="1915", ATTRS{idProduct}=="1001", MODE="0666"
 KERNEL=="hidraw*", ATTRS{idVendor}=="1915", ATTRS{idProduct}=="1001", MODE="0666"
 SUBSYSTEM=="hidraw*", ATTRS{idVendor}=="1915", ATTRS{idProduct}=="1025", MODE="0666"
 KERNEL=="hidraw*", ATTRS{idVendor}=="1915", ATTRS{idProduct}=="1025", MODE="0666"`
