@@ -1,9 +1,5 @@
-from spotpress.qtcompat import QLocalSocket, QLocalServer
+from spotpress.qtcompat import QApplication, QLocalSocket, QLocalServer
 from spotpress.utils import SOCKET_NAME
-import atexit
-
-# # Garante que o socket seja removido em encerramento normal
-# atexit.register(lambda: QLocalServer.removeServer(SOCKET_NAME))
 
 
 def send_command_to_existing_instance(command, name=SOCKET_NAME):
@@ -29,14 +25,24 @@ def setup_ipc_server(callback, name=SOCKET_NAME, parent=None):
 
     Retorna o QLocalServer criado ou None se o socket já estiver em uso.
     """
-    try:
-        QLocalServer.removeServer(name)
-    except Exception:
-        pass
-
     server = QLocalServer(parent)
     if not server.listen(name):
-        return None  # Já está rodando
+        # Socket existe — verifica se é uma instância viva ou stale
+        sock = QLocalSocket()
+        sock.connectToServer(name)
+        if sock.waitForConnected(500):
+            sock.disconnectFromServer()
+            return None  # Outra instância está ativa
+        sock.disconnectFromServer()
+        # Socket stale, limpa e tenta novamente
+        QLocalServer.removeServer(name)
+        if not server.listen(name):
+            return None
+
+    # Limpa o socket no encerramento normal do Qt
+    app = QApplication.instance()
+    if app:
+        app.aboutToQuit.connect(lambda: QLocalServer.removeServer(name))
 
     def handle_new_connection():
         socket = server.nextPendingConnection()

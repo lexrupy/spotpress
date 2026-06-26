@@ -38,7 +38,7 @@ class ASACompositeDevicePointer(PointerDevice):
         self._auto_mode_timeout = 1.0
         self._last_mouse_movement = 0
         self._last_mouse_move_action = 0
-        self._mouse_down_time = 0
+        self._mouse_down_time = None
         self._was_last_esc = True
 
     def start_hidraw_monitoring(self):
@@ -168,7 +168,7 @@ class ASACompositeDevicePointer(PointerDevice):
         if event.type == ec.EV_REL:  # Movimento de Mouse
             self._last_mouse_movement = time.time()
             self._reset_auto_mode_timer()
-            if self._last_mouse_movement - self._mouse_down_time > 1.5:
+            if self._mouse_down_time is None or self._last_mouse_movement - self._mouse_down_time > 1.5:
                 self._ctx.ui.emit((event.type, event.code), event.value)
                 self.do_action("MOUSE_MOVE")
 

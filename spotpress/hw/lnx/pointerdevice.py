@@ -217,7 +217,6 @@ class PointerDevice(BasePointerDevice):
 
     def emit_key_chord(self, keys):
         ui = self._ctx.ui
-        ui = self._ctx.ui
         # Pressiona todas
         for key in keys:
             ui.emit(key, 1)

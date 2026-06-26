@@ -35,7 +35,7 @@ class AppContext(QObject):
         self._current_mode = MODE_MOUSE
         self._main_window = main_window
         self._active_device = None
-        self._current_screen_heigth = 600
+        self._current_screen_height = 600
         self._ui_ready = False
         self._device_monitor = None
 
@@ -167,11 +167,11 @@ class AppContext(QObject):
 
     @property
     def current_screen_height(self):
-        return self._current_screen_heigth
+        return self._current_screen_height
 
     @current_screen_height.setter
     def current_screen_height(self, h):
-        self._current_screen_heigth = h
+        self._current_screen_height = h
 
     def _on_config_changed(self, key, value):
         # Apenas emite o signal, não mexe direto na UI
@@ -183,6 +183,7 @@ class AppContext(QObject):
             return
 
         pt = ui.preferences_tab
+        pt._updating_config = True
 
         if key == "spotlight_shape":
             pt.spotlight_shape.setCurrentText(value)
@@ -236,6 +237,8 @@ class AppContext(QObject):
             pt.general_always_capture_screenshot.setChecked(value)
         elif key == "general_auto_mode":
             pt.general_enable_auto_mode.setChecked(value)
+
+        pt._updating_config = False
 
     def set_active_device(self, device):
         if self._active_device == device:

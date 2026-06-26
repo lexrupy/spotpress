@@ -34,13 +34,13 @@ class VirtualPointer(PointerDevice):
 
     @classmethod
     def is_known_device(cls, device_info):
-        return True
+        return device_info == "virtual"
 
     def add_known_path(self, path):
-        return True
+        return path == "virtual"
 
     def remove_known_path(self, path):
-        return True
+        return path == "virtual"
 
     def find_all_event_devices_for_known(self):
         return []

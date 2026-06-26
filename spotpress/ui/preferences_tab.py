@@ -62,6 +62,7 @@ class PreferencesTab(QWidget):
     def __init__(self, parent, ctx):
         super().__init__(parent)
         self._ctx = ctx
+        self._updating_config = False
         self.init_ui()
 
     def init_ui(self):
@@ -343,7 +344,7 @@ class PreferencesTab(QWidget):
         return layout
 
     def update_context_config(self):
-        if self._ctx.ui_ready:
+        if self._updating_config or not self._ctx.ui_ready:
             cfg = self._ctx.config
             cfg["spotlight_shape"] = self.spotlight_shape.currentText()
             cfg["spotlight_size"] = self.spotlight_size.value()
@@ -431,10 +432,12 @@ class PreferencesTab(QWidget):
         self.spotlight_size.setValue(35)
         self.spotlight_shape.setCurrentIndex(0)
         self.spotlight_bg_mode.setCurrentIndex(1)
+        self.spotlight_bg_blur.setValue(5)
         self.magnify_size.setValue(35)
         self.magnify_border.setChecked(True)
         self.magnify_shape.setCurrentIndex(0)
         self.magnify_bg_mode.setCurrentIndex(2)
+        self.magnify_bg_blur.setValue(5)
         self.laser_dot_size.setValue(5)
         self.laser_opacity.setValue(60)
         self.laser_reflection.setChecked(True)

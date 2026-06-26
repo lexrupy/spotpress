@@ -15,6 +15,9 @@ if __name__ == "__main__":
         command = " ".join(sys.argv[1:])
         if send_command_to_existing_instance(command):
             sys.exit(0)
+    elif send_command_to_existing_instance("--ping"):
+        print("Spotpress is already running...")
+        sys.exit(0)
 
     debug_mode = False
     if "--debug" in sys.argv:

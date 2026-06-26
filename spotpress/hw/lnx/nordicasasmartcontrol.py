@@ -41,7 +41,7 @@ class ASASmartControlPointer(PointerDevice):
         self._ultimo_botao_ativo = None
         self._lock = threading.Lock()
         self._is_mouse_down = False
-        self._mouse_down_time = 0
+        self._mouse_down_time = None
         self._hold_states = {}
         self._was_last_esc = False
         self._rel_x_buffer = []
@@ -374,7 +374,7 @@ class ASASmartControlPointer(PointerDevice):
                     self._ctx.ui.emit((event.type, event.code), event.value)
             else:
                 self._last_mouse_movement = time.time()
-                if self._last_mouse_movement - self._mouse_down_time > 1.5:
+                if self._mouse_down_time is None or self._last_mouse_movement - self._mouse_down_time > 1.5:
                     self._ctx.ui.emit((event.type, event.code), event.value)
                     self.do_action("MOUSE_MOVE")
 

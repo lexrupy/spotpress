@@ -1,4 +1,4 @@
-# infooverlay.py
+# infoverlay.py
 from spotpress.qtcompat import (
     QPainter_Antialiasing,
     QPen,

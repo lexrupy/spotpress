@@ -200,7 +200,7 @@ class BaseusOrangeDotAI(PointerDevice):
         hold_start = self.get_hold_start(button)
         hold_time = self.get_hold_time(button)
         timer = now - hold_time
-        if hold_start and timer < self.LONG_PRESS_INTERVAL:
+        if hold_start and timer >= self.LONG_PRESS_INTERVAL:
             self.set_hold_start(button, False)
             self.start_hold_repeat(button)
             return True

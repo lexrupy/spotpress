@@ -6,7 +6,6 @@ import threading
 import uinput
 
 from spotpress.hw.base_device_monitor import BaseDeviceMonitor
-from spotpress.hw.lnx.genericvrbox import GenericVRBoxPointer
 from spotpress.hw.lnx.baseusorangedotai import BaseusOrangeDotAI
 from spotpress.hw.lnx.nordicasasmartcontrol import ASASmartControlPointer
 from spotpress.hw.lnx.nordicasacompositedevice import ASACompositeDevicePointer
@@ -15,7 +14,6 @@ from spotpress.hw.lnx.virtualdevice import VirtualPointer
 
 DEVICE_CLASSES = {
     BaseusOrangeDotAI,
-    GenericVRBoxPointer,
     ASASmartControlPointer,
     ASACompositeDevicePointer,
 }
@@ -28,6 +26,7 @@ class DeviceMonitor(BaseDeviceMonitor):
         self._stop_event = threading.Event()
         self._hotplug_thread = None
         self._switch_lock = threading.Lock()
+        self._devices_lock = threading.RLock()
         self._switch_thread = None
         self._monitored_devices = {}
         self._hotplug_callbacks = []
@@ -97,35 +96,38 @@ class DeviceMonitor(BaseDeviceMonitor):
         self._switch_thread.start()
 
     def add_monitored_device(self, cls, path=None):
-        if cls not in self._monitored_devices:
-            dev = cls(app_ctx=self._ctx, hidraw_path=path)
-            self._monitored_devices[cls] = dev
-            self._ctx.log(f"* Dispositivo detectado: {cls.__name__} (path: {path})")
-        else:
-            dev = self._monitored_devices[cls]
-            dev.add_known_path(path)
-            self._ctx.log(f"{cls.__name__} já conhecido. Adicionando novo path: {path}")
+        with self._devices_lock:
+            if cls not in self._monitored_devices:
+                dev = cls(app_ctx=self._ctx, hidraw_path=path)
+                self._monitored_devices[cls] = dev
+                self._ctx.log(f"* Dispositivo detectado: {cls.__name__} (path: {path})")
+            else:
+                dev = self._monitored_devices[cls]
+                dev.add_known_path(path)
+                self._ctx.log(f"{cls.__name__} já conhecido. Adicionando novo path: {path}")
 
-        if len(self._monitored_devices) > 1:
-            if VirtualPointer in self._monitored_devices:
-                del self._monitored_devices[VirtualPointer]
+            if len(self._monitored_devices) > 1:
+                if VirtualPointer in self._monitored_devices:
+                    del self._monitored_devices[VirtualPointer]
         self._notify_callbacks()
 
     def remove_monitored_device(self, dev):
         do_activate = dev == self._ctx.active_device
-        # Encontra a classe correspondente à instância
-        for cls, inst in list(self._monitored_devices.items()):
-            if inst is dev:
-                inst.stop()
-                del self._monitored_devices[cls]
-                break
+        with self._devices_lock:
+            # Encontra a classe correspondente à instância
+            for cls, inst in list(self._monitored_devices.items()):
+                if inst is dev:
+                    inst.stop()
+                    del self._monitored_devices[cls]
+                    break
 
-        if len(self._monitored_devices) == 0:
-            self.add_monitored_device(VirtualPointer, "virtual")
+            if len(self._monitored_devices) == 0:
+                self.add_monitored_device(VirtualPointer, "virtual")
 
-        # Ativa outo dispositivo se o removido era o ativo
+        # Ativa outro dispositivo se o removido era o ativo
         if do_activate:
-            dev = next(iter(self._monitored_devices.values()))
+            with self._devices_lock:
+                dev = next(iter(self._monitored_devices.values()))
             self.set_active_device(dev)
 
         self._notify_callbacks()
@@ -223,10 +225,11 @@ class DeviceMonitor(BaseDeviceMonitor):
         self._ctx.log("* Encerrando monitoramento de dispositivos.")
         self._stop_event.set()
 
-        for dev in self.get_monitored_devices():
-            self._ctx.log(f"- Finalizando {dev.__class__.__name__}")
-            dev.stop()
-        self._monitored_devices.clear()
+        with self._devices_lock:
+            for dev in self.get_monitored_devices():
+                self._ctx.log(f"- Finalizando {dev.__class__.__name__}")
+                dev.stop()
+            self._monitored_devices.clear()
 
         if self._hotplug_thread and self._hotplug_thread.is_alive():
             self._hotplug_thread.join(timeout=2.0)

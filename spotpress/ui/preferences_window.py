@@ -391,3 +391,4 @@ class SpotpressPreferences(QMainWindow):
         key = event.key()
         if key == Qt_Key_S:
             self.show_overlay()
+        super().keyPressEvent(event)

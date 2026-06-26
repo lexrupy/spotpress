@@ -105,8 +105,10 @@ MODE_NAME_TO_ID = {v: k for k, v in MODE_MAP.items()}
 DEFAULT_MODES = [(name, True) for name in MODE_NAME_TO_ID.keys()]
 
 
-CONFIG_PATH = os.path.expanduser(
-    os.path.join("~", ".config", "spotpress", "config.ini")
+CONFIG_PATH = os.path.join(
+    os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+    "spotpress",
+    "config.ini",
 )
 
 ICON_FILE = os.path.join(

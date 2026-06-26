@@ -62,12 +62,14 @@ def launch_spotpress():
 def main():
     if len(sys.argv) <= 1:
         print_usage()
+        return
 
     command = " ".join(sys.argv[1:]).strip()
 
     if not is_valid_command(command):
         print(f"Unknown or invalid command: {command}\n")
         print_usage()
+        return
 
     if command == "--start":
         if send_command_to_existing_instance("--ping"):
