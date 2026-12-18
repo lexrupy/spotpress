@@ -120,6 +120,7 @@ class SpotlightOverlayWindow(QWidget):
         self._capture_show_after = False
         self._capture_fill_pixmap = True
         self._capture_blur_level = 0
+        self._pending_mode_info = None
 
         self.center_screen = self.geometry().center()
 
@@ -206,8 +207,8 @@ class SpotlightOverlayWindow(QWidget):
         self.switch_mode(direct_mode=MODE_MAG_GLASS)
 
     def hide_overlay(self):
+        self._cancel_capture()
         self.overlay_hidden = True
-        self._capture_show_after = False
         self.clear_pixmap()
         self.hide()
 
@@ -215,47 +216,43 @@ class SpotlightOverlayWindow(QWidget):
         return not self.overlay_hidden and self.isVisible()
 
     def show_overlay(self, force=False):
-        if self._ctx.current_mode == MODE_MOUSE or (
-            self._capturing_screenshot and not force
-        ):
-            return
+        if self._ctx.current_mode == MODE_MOUSE:
+            return False
+        if self._capturing_screenshot and not force:
+            return True
         if not force and self.is_overlay_actually_visible():
-            return
+            return False
 
         if self._ctx.current_mode == MODE_MAG_GLASS:
             if self._ctx.config["magnify_zoom"] <= self.zoom_min:
                 self._ctx.config["magnify_zoom"] = self.zoom_min
 
-            self.capture_screenshot(
+            return self.capture_screenshot(
                 show_after=True,
                 blur_level=self._ctx.config["magnify_background_blur_level"],
             )
-            return
 
         if self._ctx.current_mode == MODE_LASER and self.laser_inverted():
-            self.capture_screenshot(show_after=True)
-            return
+            return self.capture_screenshot(show_after=True)
 
         if (
             self._ctx.current_mode == MODE_SPOTLIGHT
             and self._ctx.config["spotlight_background_mode"] == 0
         ):
-            self.capture_screenshot(
+            return self.capture_screenshot(
                 fill_pixmap=False,
                 show_after=True,
                 blur_level=self._ctx.config["spotlight_background_blur_level"],
             )
-            return
 
         if self._ctx.current_mode != MODE_MOUSE and self._ctx.config.get(
             "general_always_capture", False
         ):
-            self.capture_screenshot(show_after=True)
-            return
+            return self.capture_screenshot(show_after=True)
 
         self._cancel_capture()
         if not self._show_overlay_lock.acquire(blocking=False):
-            return
+            return False
         try:
             self.clear_pixmap()
             self.showFullScreen()
@@ -263,17 +260,21 @@ class SpotlightOverlayWindow(QWidget):
             self.overlay_hidden = False
         finally:
             self._show_overlay_lock.release()
+        return False
 
     def set_auto_mode(self, enable=True):
         if not self._ctx.support_auto_mode:
             return
         self._ctx.config["general_auto_mode"] = enable
         if enable:
-            self._ctx.show_info(f"Auto Mode")
             self.hide_overlay()
+            self._ctx.show_info("Auto Mode")
         else:
-            self.show_overlay()
-            self._ctx.show_info(f"{MODE_MAP[self._ctx.current_mode]}")
+            message = f"{MODE_MAP[self._ctx.current_mode]}"
+            if self.show_overlay():
+                self._pending_mode_info = message
+            else:
+                self._ctx.show_info(message)
 
     def switch_mode(self, step=1, direct_mode=-1):
         compatible = self._ctx.compatible_modes
@@ -309,12 +310,17 @@ class SpotlightOverlayWindow(QWidget):
         if last_mode != new_mode and last_mode == MODE_MAG_GLASS:
             self.clear_pixmap()
         self._ctx.current_mode = new_mode
+        message = f"Modo {MODE_MAP[self._ctx.current_mode]}"
         if new_mode == MODE_MOUSE:
             self.hide_overlay()
-        elif not self.auto_mode_enabled():
-            self.show_overlay(force=True)
-
-        self._ctx.show_info(f"Modo {MODE_MAP[self._ctx.current_mode]}")
+            self._ctx.show_info(message)
+        elif self.auto_mode_enabled():
+            self._cancel_capture()
+            self._ctx.show_info(message)
+        elif self.show_overlay(force=True):
+            self._pending_mode_info = message
+        else:
+            self._ctx.show_info(message)
 
     def change_laser_size(self, delta: int):
         min_size = 1
@@ -404,10 +410,10 @@ class SpotlightOverlayWindow(QWidget):
             self._capture_blur_level = blur_level
             self.hide()
             self._capture_timer.start(500)
-            return
+            return True
 
         if not self._show_overlay_lock.acquire(blocking=False):
-            return
+            return False
 
         self._capturing_screenshot = True
         self._capture_show_after = show_after
@@ -416,7 +422,10 @@ class SpotlightOverlayWindow(QWidget):
         self.hide()
         # Entrega o hide ao X antes de contar a espera do compositor.
         QApplication.processEvents()
+        if not self._capturing_screenshot:
+            return False
         self._capture_timer.start(500)
+        return True
 
     def _finish_capture(self):
         if not self._capturing_screenshot:
@@ -435,19 +444,28 @@ class SpotlightOverlayWindow(QWidget):
             if show_after:
                 self.showFullScreen()
                 self.overlay_hidden = False
-                self._raise_info_overlay()
             self.update()
+            self._flush_pending_mode_info()
+            if show_after:
+                self._raise_info_overlay()
         finally:
             if self._capturing_screenshot:
                 self._capturing_screenshot = False
                 self._show_overlay_lock.release()
 
     def _cancel_capture(self):
+        self._pending_mode_info = None
         if not self._capturing_screenshot:
             return
         self._capture_timer.stop()
         self._capturing_screenshot = False
         self._show_overlay_lock.release()
+
+    def _flush_pending_mode_info(self):
+        message = self._pending_mode_info
+        self._pending_mode_info = None
+        if message:
+            self._ctx.show_info(message)
 
     def _raise_info_overlay(self):
         window = self._ctx.main_window
@@ -844,6 +862,8 @@ class SpotlightOverlayWindow(QWidget):
             direction = 1
         elif delta_y < 0:
             direction = -1
+        else:
+            return
 
         if self._ctx.current_mode == MODE_LASER:
             if _control:

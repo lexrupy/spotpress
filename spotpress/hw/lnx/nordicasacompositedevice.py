@@ -56,6 +56,7 @@ class ASACompositeDevicePointer(PointerDevice):
         self._auto_mode_timer = threading.Timer(
             self._auto_mode_timeout, timeout_callback
         )
+        self._auto_mode_timer.daemon = True
         self._auto_mode_timer.start()
 
     def stop(self):
@@ -65,6 +66,9 @@ class ASACompositeDevicePointer(PointerDevice):
             self._auto_mode_timer = None
 
     def do_action(self, button):
+        self._post_action(button, self._do_action)
+
+    def _do_action(self, button):
         if self._ctx.active_device != self:
             return
 
@@ -163,8 +167,6 @@ class ASACompositeDevicePointer(PointerDevice):
     def handle_event(self, event):
         if self._ctx.active_device != self:
             return
-        directions = {0: "RELEASE", 1: "PRESS", 2: "REPEAT"}
-        ow = self._ctx.overlay_window
         if event.type == ec.EV_REL:  # Movimento de Mouse
             self._last_mouse_movement = time.time()
             self._reset_auto_mode_timer()
@@ -173,26 +175,39 @@ class ASACompositeDevicePointer(PointerDevice):
                 self.do_action("MOUSE_MOVE")
 
         elif event.type == ec.EV_KEY:
-            button = None
-            match event.code:
-                case ec.BTN_LEFT:
-                    if self._ctx.current_mode in [MODE_MOUSE, MODE_PEN]:
-                        self._ctx.ui.emit((event.type, event.code), event.value)
-                    else:
-                        if event.value == 1:
-                            self._is_mouse_down = True
-                            self._mouse_down_time = time.time()
-                            if ow and ow.is_overlay_actually_visible():
-                                self.do_action("BTN_LEFT")
-                        else:
-                            self._is_mouse_down = False
+            event_type, code, value = event.type, event.code, event.value
+            # O movimento seguinte lê estes campos na thread do aparelho.
+            if code == ec.BTN_LEFT and self._ctx.current_mode not in (
+                MODE_MOUSE,
+                MODE_PEN,
+            ):
+                if value == 1:
+                    self._is_mouse_down = True
+                    self._mouse_down_time = time.time()
+                else:
+                    self._is_mouse_down = False
+            self._ctx.call_on_gui_thread(
+                lambda t=event_type, c=code, v=value: self._handle_key_event(t, c, v)
+            )
 
-                case ec.KEY_VOLUMEUP | ec.KEY_VOLUMEDOWN | ec.KEY_MUTE:
+    def _handle_key_event(self, event_type, code, value):
+        if self._ctx.active_device != self:
+            return
+        directions = {0: "RELEASE", 1: "PRESS", 2: "REPEAT"}
+        ow = self._ctx.overlay_window
+        button = None
+        match code:
+            case ec.BTN_LEFT:
+                if self._ctx.current_mode in [MODE_MOUSE, MODE_PEN]:
+                    self._ctx.ui.emit((event_type, code), value)
+                elif value == 1 and ow and ow.is_overlay_actually_visible():
+                    self.do_action("BTN_LEFT")
 
-                    self._ctx.ui.emit((event.type, event.code), event.value)
+            case ec.KEY_VOLUMEUP | ec.KEY_VOLUMEDOWN | ec.KEY_MUTE:
+                self._ctx.ui.emit((event_type, code), value)
 
-                case _:
-                    button = ec.bytype[event.type][event.code]
+            case _:
+                button = ec.bytype[event_type][code]
 
-            if button is not None:
-                self.do_action(f"{button}+{directions[event.value]}")
+        if button is not None:
+            self.do_action(f"{button}+{directions[value]}")

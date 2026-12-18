@@ -118,6 +118,7 @@ class ASASmartControlPointer(PointerDevice):
                 del self._pending_click_timers[botao]
 
         t = threading.Timer(self.DOUBLE_CLICK_INTERVAL, delayed_click)
+        t.daemon = True
         self._pending_click_timers[botao] = t
         t.start()
 
@@ -132,6 +133,7 @@ class ASASmartControlPointer(PointerDevice):
         self._auto_mode_timer = threading.Timer(
             self._auto_mode_timeout, timeout_callback
         )
+        self._auto_mode_timer.daemon = True
         self._auto_mode_timer.start()
 
     def stop(self):
@@ -142,14 +144,6 @@ class ASASmartControlPointer(PointerDevice):
         if self._auto_mode_timer:
             self._auto_mode_timer.cancel()
             self._auto_mode_timer = None
-
-    def stop_hidraw_monitoring(self):
-        self._stop_hidraw_thread.set()
-        if self._hidraw_thread and self._hidraw_thread.is_alive():
-            self._stop_hidraw_thread.set()
-            self._hidraw_thread.join(
-                timeout=1
-            )  # espera a thread encerrar (timeout opcional)
 
     def read_pacotes_completos(self, f):
         fd = f.fileno()
@@ -206,6 +200,9 @@ class ASASmartControlPointer(PointerDevice):
         self._on_button_press(button)
 
     def do_action(self, button):
+        self._post_action(button, self._do_action)
+
+    def _do_action(self, button):
         if self._ctx.active_device != self:
             return
         ow = self._ctx.overlay_window
@@ -385,11 +382,16 @@ class ASASmartControlPointer(PointerDevice):
                 case ec.BTN_LEFT:
                     if self._ctx.current_mode in [MODE_MOUSE, MODE_PEN]:
                         self._ctx.ui.emit((event.type, event.code), event.value)
+                    elif event.value == 1:
+                        self._is_mouse_down = True
+                        self._mouse_down_time = time.time()
+                        self._ctx.call_on_gui_thread(self._overlay_left_click)
                     else:
-                        if event.value == 1:
-                            self._is_mouse_down = True
-                            self._mouse_down_time = time.time()
-                            if ow and ow.is_overlay_actually_visible():
-                                self.do_action("BTN_LEFT")
-                        else:
-                            self._is_mouse_down = False
+                        self._is_mouse_down = False
+
+    def _overlay_left_click(self):
+        if self._ctx.active_device != self:
+            return
+        ow = self._ctx.overlay_window
+        if ow and ow.is_overlay_actually_visible():
+            self.do_action("BTN_LEFT")

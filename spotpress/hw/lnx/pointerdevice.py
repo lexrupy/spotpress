@@ -16,13 +16,13 @@ class PointerDevice(BasePointerDevice):
 
     def __init__(self, app_ctx, hidraw_path):
         self._is_virtual = False
-        self._thread_set = set()
         self.path = hidraw_path
         self._monitor_lock = threading.Lock()
         self._stop_event_thread = threading.Event()
         self._stop_hidraw_thread = threading.Event()
         self._event_thread = None
         self._hidraw_thread = None
+        self._mouse_move_queued = False
         self._ctx = app_ctx
         self._device_name = None
         self._known_paths = set()
@@ -38,13 +38,22 @@ class PointerDevice(BasePointerDevice):
     def is_virtual_device(self):
         return self.__class__.IS_VIRTUAL
 
+    def _post_action(self, button, handler):
+        if button == "MOUSE_MOVE":
+            if self._mouse_move_queued:
+                return
+            self._mouse_move_queued = True
+
+        def run(b=button):
+            if b == "MOUSE_MOVE":
+                self._mouse_move_queued = False
+            handler(b)
+
+        self._ctx.call_on_gui_thread(run)
+
     def _start_thread(self, name, target):
-        if name in self._thread_set:
-            self.log(f"* Tentativa de Criar Thread já existente com mesmo nome: {name}")
-            return
         t = threading.Thread(target=target, daemon=True, name=name)
         t.start()
-        self._thread_set.add(name)
         return t
 
     def start_event_blocking(self):

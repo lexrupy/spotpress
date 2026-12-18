@@ -114,6 +114,7 @@ class BaseusOrangeDotAI(PointerDevice):
                 self.do_action(button_name)
 
         long_timer = threading.Timer(self.LONG_PRESS_INTERVAL, set_long_pressed)
+        long_timer.daemon = True
         long_timer.start()
         state["long_timer"] = long_timer
 
@@ -139,6 +140,7 @@ class BaseusOrangeDotAI(PointerDevice):
             click_timer = threading.Timer(
                 self.LONG_PRESS_INTERVAL, emitir_clique_simples
             )
+            click_timer.daemon = True
             click_timer.start()
             self._pending_click_timers[botao] = click_timer
 
@@ -183,6 +185,7 @@ class BaseusOrangeDotAI(PointerDevice):
         self.do_action(button)
         # Reagenda fora do lock para evitar deadlock
         t = threading.Timer(self.REPEAT_INTERVAL, self._repeat_timer, args=(botao,))
+        t.daemon = True
         with self._lock:
             # Verifica novamente antes de armazenar/agendar
             state = self._button_states.get(botao)
@@ -268,17 +271,17 @@ class BaseusOrangeDotAI(PointerDevice):
 
     def stop(self):
         super().stop()
-        for t in self._pending_click_timers.values():
-            t.cancel()
-        self._pending_click_timers.clear()
-
-    def stop_hidraw_monitoring(self):
-        self._stop_hidraw_thread.set()
-        if self._hidraw_thread and self._hidraw_thread.is_alive():
-            self._stop_hidraw_thread.set()
-            self._hidraw_thread.join(
-                timeout=1
-            )  # espera a thread encerrar (timeout opcional)
+        with self._lock:
+            for t in self._pending_click_timers.values():
+                t.cancel()
+            self._pending_click_timers.clear()
+            for state in self._button_states.values():
+                state["repeat_active"] = False
+                for key in ("long_timer", "repeat_timer"):
+                    timer = state.get(key)
+                    if timer is not None:
+                        timer.cancel()
+            self._button_states.clear()
 
     def read_pacotes_completos(self, f):
         fd = f.fileno()
@@ -340,6 +343,11 @@ class BaseusOrangeDotAI(PointerDevice):
             self._on_button_press(button)
 
     def do_action(self, button):
+        self._post_action(button, self._do_action)
+
+    def _do_action(self, button):
+        if self._ctx.active_device != self:
+            return
         ow = self._ctx.overlay_window
         current_mode = self._ctx.current_mode
         normal_mode = current_mode == MODE_MOUSE or ow.is_overlay_actually_visible()
@@ -504,38 +512,43 @@ class BaseusOrangeDotAI(PointerDevice):
             self._ctx.ui.emit((event.type, event.code), event.value)
 
         elif event.type == ec.EV_KEY:
-            ow = self._ctx.overlay_window
-            button = None
+            code, value = event.code, event.value
+            self._ctx.call_on_gui_thread(
+                lambda c=code, v=value: self._handle_key_event(c, v)
+            )
 
-            match event.code:
-                case (
-                    ec.KEY_VOLUMEUP
-                    | ec.KEY_VOLUMEDOWN
-                    # | ec.KEY_B
-                    # | ec.KEY_PAGEDOWN
-                    # | ec.KEY_PAGEUP
-                    # | ec.KEY_LEFTSHIFT
-                    # | ec.KEY_E
-                    # | ec.KEY_F5
-                    # | ec.KEY_ESC
-                    # | ec.KEY_TAB
-                    # | ec.BTN_RIGHT
-                    | ec.BTN_LEFT
-                ):
-                    if ow and ow.is_overlay_actually_visible():
-                        if (
-                            event.code == ec.BTN_LEFT
-                            and self._ctx.current_mode == MODE_PEN
-                        ):
-                            self._ctx.ui.emit((event.type, event.code), event.value)
-                    else:
-                        # Emit if overlay is not visible
-                        self._ctx.ui.emit((event.type, event.code), event.value)
-                case ec.KEY_E:
-                    button = "HGL"
+    def _handle_key_event(self, code, value):
+        if self._ctx.active_device != self:
+            return
+        ow = self._ctx.overlay_window
+        button = None
 
-            if button:
-                if event.value == 1:
-                    self._on_button_press(button)
-                elif event.value == 0:
-                    self._on_button_release(button)
+        match code:
+            case (
+                ec.KEY_VOLUMEUP
+                | ec.KEY_VOLUMEDOWN
+                # | ec.KEY_B
+                # | ec.KEY_PAGEDOWN
+                # | ec.KEY_PAGEUP
+                # | ec.KEY_LEFTSHIFT
+                # | ec.KEY_E
+                # | ec.KEY_F5
+                # | ec.KEY_ESC
+                # | ec.KEY_TAB
+                # | ec.BTN_RIGHT
+                | ec.BTN_LEFT
+            ):
+                if ow and ow.is_overlay_actually_visible():
+                    if code == ec.BTN_LEFT and self._ctx.current_mode == MODE_PEN:
+                        self._ctx.ui.emit((ec.EV_KEY, code), value)
+                else:
+                    # Emit if overlay is not visible
+                    self._ctx.ui.emit((ec.EV_KEY, code), value)
+            case ec.KEY_E:
+                button = "HGL"
+
+        if button:
+            if value == 1:
+                self._on_button_press(button)
+            elif value == 0:
+                self._on_button_release(button)

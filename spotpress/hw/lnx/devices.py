@@ -19,6 +19,17 @@ DEVICE_CLASSES = {
 }
 
 
+class _SerializedUInput:
+    # Movimento sai na thread do aparelho e teclas na thread da GUI.
+    def __init__(self, device):
+        self._device = device
+        self._lock = threading.Lock()
+
+    def emit(self, *args, **kwargs):
+        with self._lock:
+            return self._device.emit(*args, **kwargs)
+
+
 class DeviceMonitor(BaseDeviceMonitor):
     def __init__(self, context):
         self._ctx = context
@@ -30,26 +41,28 @@ class DeviceMonitor(BaseDeviceMonitor):
         self._switch_thread = None
         self._monitored_devices = {}
         self._hotplug_callbacks = []
-        self._ctx.ui = uinput.Device(
-            [
-                uinput.REL_X,
-                uinput.REL_Y,
-                uinput.BTN_LEFT,
-                uinput.BTN_RIGHT,
-                uinput.KEY_B,
-                uinput.KEY_P,
-                uinput.KEY_PAGEUP,
-                uinput.KEY_PAGEDOWN,
-                uinput.KEY_ESC,
-                uinput.KEY_LEFTCTRL,
-                uinput.KEY_F5,
-                uinput.KEY_SPACE,
-                uinput.KEY_LEFTSHIFT,
-                uinput.KEY_VOLUMEUP,
-                uinput.KEY_VOLUMEDOWN,
-                uinput.KEY_MUTE,
-            ],
-            name="SpotPress Virtual Mouse and Keyboard",
+        self._ctx.ui = _SerializedUInput(
+            uinput.Device(
+                [
+                    uinput.REL_X,
+                    uinput.REL_Y,
+                    uinput.BTN_LEFT,
+                    uinput.BTN_RIGHT,
+                    uinput.KEY_B,
+                    uinput.KEY_P,
+                    uinput.KEY_PAGEUP,
+                    uinput.KEY_PAGEDOWN,
+                    uinput.KEY_ESC,
+                    uinput.KEY_LEFTCTRL,
+                    uinput.KEY_F5,
+                    uinput.KEY_SPACE,
+                    uinput.KEY_LEFTSHIFT,
+                    uinput.KEY_VOLUMEUP,
+                    uinput.KEY_VOLUMEDOWN,
+                    uinput.KEY_MUTE,
+                ],
+                name="SpotPress Virtual Mouse and Keyboard",
+            )
         )
 
     def start_monitoring(self):
@@ -88,9 +101,6 @@ class DeviceMonitor(BaseDeviceMonitor):
                     self._ctx.log(f"* Ativando: {device.display_name()}")
                     # device.ensure_monitoring()
                     self._ctx.set_active_device(device)
-                    self._ctx.compatible_modes = sorted(
-                        getattr(device, "compatible_modes", [])
-                    )
 
         self._switch_thread = threading.Thread(target=switch_device, daemon=True)
         self._switch_thread.start()

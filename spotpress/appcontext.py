@@ -1,11 +1,12 @@
 from spotpress.utils import MODE_MOUSE, ObservableDict
 
-from spotpress.qtcompat import QObject, pyqtSignal
+from spotpress.qtcompat import QObject, QThread, pyqtSignal
 
 
 class AppContext(QObject):
     configChanged = pyqtSignal(str, object)  # chave, valor
     currentModeChanged = pyqtSignal(int)
+    call_on_gui = pyqtSignal(object)
 
     def __init__(
         self,
@@ -40,6 +41,16 @@ class AppContext(QObject):
         self._device_monitor = None
 
         self.configChanged.connect(self._on_config_changed_signal)
+        self.call_on_gui.connect(self._run_on_gui)
+
+    def _run_on_gui(self, fn):
+        fn()
+
+    def call_on_gui_thread(self, fn):
+        if QThread.currentThread() is self.thread():
+            fn()
+        else:
+            self.call_on_gui.emit(fn)
 
     @property
     def debug_mode(self):
@@ -130,8 +141,10 @@ class AppContext(QObject):
     @compatible_modes.setter
     def compatible_modes(self, modes):
         self._compatible_modes = modes
-        if self._main_window:
-            self._main_window.preferences_tab.update_modes_list_from_context()
+        window = self._main_window
+        if window is None or not hasattr(window, "preferences_tab"):
+            return
+        self.call_on_gui_thread(window.preferences_tab.update_modes_list_from_context)
 
     @property
     def log_function(self):
@@ -252,7 +265,7 @@ class AppContext(QObject):
 
         if device:
             device.ensure_monitoring()
-            self.compatible_modes = sorted(getattr(device._ctx, "compatible_modes", []))
+            self.compatible_modes = sorted(getattr(device, "compatible_modes", []))
             if self._active_device_changed_function is not None:
                 self._active_device_changed_function(device)
         else:
