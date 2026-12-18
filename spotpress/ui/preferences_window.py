@@ -381,6 +381,7 @@ class SpotpressPreferences(QMainWindow):
     def load_config(self):
         if not os.path.exists(CONFIG_PATH):
             self.preferences_tab.load_defaults()
+            self.preferences_tab.update_context_config()
             return
         config = configparser.ConfigParser()
         config.read(CONFIG_PATH)

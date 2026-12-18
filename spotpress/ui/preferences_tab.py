@@ -345,35 +345,37 @@ class PreferencesTab(QWidget):
 
     def update_context_config(self):
         if self._updating_config or not self._ctx.ui_ready:
-            cfg = self._ctx.config
-            cfg["spotlight_shape"] = self.spotlight_shape.currentText()
-            cfg["spotlight_size"] = self.spotlight_size.value()
-            cfg["spotlight_border"] = self.spotlight_border.isChecked()
-            cfg["spotlight_background_mode"] = self.spotlight_bg_mode.currentIndex()
-            cfg["spotlight_background_blur_level"] = self.spotlight_bg_blur.value()
-            cfg["magnify_shape"] = self.magnify_shape.currentText()
-            cfg["magnify_size"] = self.magnify_size.value()
-            cfg["magnify_border"] = self.magnify_border.isChecked()
-            cfg["magnify_background_mode"] = self.magnify_bg_mode.currentIndex()
-            cfg["magnify_zoom"] = self.magnify_zoom.value()
-            cfg["magnify_background_blur_level"] = self.magnify_bg_blur.value()
-            cfg["laser_dot_size"] = self.laser_dot_size.value()
-            cfg["laser_color_index"] = self.laser_color.currentIndex()
-            cfg["laser_opacity"] = self.laser_opacity.value()
-            cfg["laser_reflection"] = self.laser_reflection.isChecked()
-            cfg["marker_width"] = self.marker_width.value()
-            cfg["marker_color_index"] = self.marker_color.currentIndex()
-            cfg["marker_opacity"] = self.marker_opacity.value()
-            cfg["shade_color_index"] = self.shade_color.currentIndex()
-            cfg["shade_opacity"] = self.shade_opacity.value()
-            cfg["border_color_index"] = self.border_color.currentIndex()
-            cfg["border_opacity"] = self.border_opacity.value()
-            cfg["border_width"] = self.border_width.value()
-            cfg["general_always_capture"] = (
-                self.general_always_capture_screenshot.isChecked()
-            )
-            cfg["general_auto_mode"] = self.general_enable_auto_mode.isChecked()
-            cfg["modes_current_mode"] = self._ctx.current_mode
+            return
+
+        cfg = self._ctx.config
+        cfg["spotlight_shape"] = self.spotlight_shape.currentText()
+        cfg["spotlight_size"] = self.spotlight_size.value()
+        cfg["spotlight_border"] = self.spotlight_border.isChecked()
+        cfg["spotlight_background_mode"] = self.spotlight_bg_mode.currentIndex()
+        cfg["spotlight_background_blur_level"] = self.spotlight_bg_blur.value()
+        cfg["magnify_shape"] = self.magnify_shape.currentText()
+        cfg["magnify_size"] = self.magnify_size.value()
+        cfg["magnify_border"] = self.magnify_border.isChecked()
+        cfg["magnify_background_mode"] = self.magnify_bg_mode.currentIndex()
+        cfg["magnify_zoom"] = self.magnify_zoom.value()
+        cfg["magnify_background_blur_level"] = self.magnify_bg_blur.value()
+        cfg["laser_dot_size"] = self.laser_dot_size.value()
+        cfg["laser_color_index"] = self.laser_color.currentIndex()
+        cfg["laser_opacity"] = self.laser_opacity.value()
+        cfg["laser_reflection"] = self.laser_reflection.isChecked()
+        cfg["marker_width"] = self.marker_width.value()
+        cfg["marker_color_index"] = self.marker_color.currentIndex()
+        cfg["marker_opacity"] = self.marker_opacity.value()
+        cfg["shade_color_index"] = self.shade_color.currentIndex()
+        cfg["shade_opacity"] = self.shade_opacity.value()
+        cfg["border_color_index"] = self.border_color.currentIndex()
+        cfg["border_opacity"] = self.border_opacity.value()
+        cfg["border_width"] = self.border_width.value()
+        cfg["general_always_capture"] = (
+            self.general_always_capture_screenshot.isChecked()
+        )
+        cfg["general_auto_mode"] = self.general_enable_auto_mode.isChecked()
+        cfg["modes_current_mode"] = self._ctx.current_mode
 
     def on_mode_selected(self, row):
         if row < 0 or row >= self.modes_list.count():
@@ -462,6 +464,7 @@ class PreferencesTab(QWidget):
 
         if resposta == QMessageBox.StandardButton.Yes:
             self.load_defaults()
+            self.update_context_config()
 
     def on_test_clicked(self):
         if self._ctx.overlay_window is not None:
