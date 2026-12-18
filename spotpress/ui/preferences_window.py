@@ -260,17 +260,27 @@ class SpotpressPreferences(QMainWindow):
         self.tray_icon.show()
 
     def create_information_overlay(self):
-        # Pega o monitor que não está sendo usado pelo spotlight
         all_screens = QApplication.screens()
-        target_index = 0
+        if not all_screens:
+            return
+        # Com mais de um monitor, o aviso fica na tela que não está em apresentação.
+        # Com um só, fica nessa tela, por cima do spotlight.
         if len(all_screens) > 1:
             target_index = 1 if self._ctx.screen_index == 0 else 0
         else:
-            return
+            target_index = min(self._ctx.screen_index, len(all_screens) - 1)
         geometry = all_screens[target_index].geometry()
-        if self._ctx.info_overlay:
-            self._ctx.info_overlay.setGeometry(geometry)
-        self._ctx.info_overlay = InfOverlayWindow(geometry)
+        if self._ctx.info_overlay is None:
+            self._ctx.info_overlay = InfOverlayWindow(geometry)
+        else:
+            self._ctx.info_overlay.set_screen(geometry)
+
+    def raise_info_overlay(self):
+        overlay = self._ctx.info_overlay
+        if overlay is not None and overlay.isVisible():
+            overlay.show()
+            overlay.raise_()
+            self._info_timer.start(1000)
 
     def create_spotlight_overlay(self):
         screen_index = self._ctx.screen_index

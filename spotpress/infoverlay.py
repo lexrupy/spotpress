@@ -8,13 +8,12 @@ from spotpress.qtcompat import (
     QColor,
     QPainter,
     QFontMetrics,
-    QRect,
-    QPoint,
     Qt_AlignCenter,
     Qt_FontWeight_Bold,
     Qt_NoPen,
     Qt_WidgetAttribute_WA_ShowWithoutActivating,
     Qt_WidgetAttribute_WA_TranslucentBackground,
+    Qt_WidgetAttribute_WA_TransparentForMouseEvents,
     Qt_WindowType_FramelessWindowHint,
     Qt_WindowType_Tool,
     Qt_WindowType_WindowStaysOnTopHint,
@@ -35,10 +34,13 @@ class InfOverlayWindow(QWidget):
         )
         self.setAttribute(Qt_WidgetAttribute_WA_TranslucentBackground)
         self.setAttribute(Qt_WidgetAttribute_WA_ShowWithoutActivating)
+        self.setAttribute(Qt_WidgetAttribute_WA_TransparentForMouseEvents)
 
         self.label = QLabel(self)
         self.label.setAlignment(Qt_AlignCenter)
-        self.label.setStyleSheet("color: white;")
+        self.label.setAttribute(Qt_WidgetAttribute_WA_TransparentForMouseEvents)
+        self.label.setAutoFillBackground(False)
+        self.label.setStyleSheet("color: white; background: transparent;")
         self.font = QFont("Arial", 44, Qt_FontWeight_Bold)  # pyright: ignore
         self.label.setFont(self.font)  # pyright: ignore
 
@@ -58,15 +60,18 @@ class InfOverlayWindow(QWidget):
 
         # Centraliza no monitor de destino
         screen_center = self.screen_geometry.center()
-        top_left = QPoint(
+        self.setGeometry(
             screen_center.x() - window_width // 2,
             screen_center.y() - window_height // 2,
+            window_width,
+            window_height,
         )
-
-        self.setGeometry(QRect(top_left, self.size()))
-        self.resize(window_width, window_height)
-        self.label.resize(window_width, window_height)
+        self.label.setGeometry(0, 0, window_width, window_height)
         self.show()
+        self.raise_()
+
+    def set_screen(self, screen_geometry):
+        self.screen_geometry = screen_geometry
 
     def paintEvent(self, event):
         # Desenha fundo preto translúcido
@@ -75,3 +80,4 @@ class InfOverlayWindow(QWidget):
         painter.setBrush(QColor(0, 0, 0, 180))  # preto translúcido
         painter.setPen(QPen(Qt_NoPen))
         painter.drawRoundedRect(self.rect(), 20, 20)
+        painter.end()
